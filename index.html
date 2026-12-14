@@ -134,6 +134,7 @@ body{font-family:'Inter',sans-serif;font-size:13px;background:var(--bg);color:va
 .sb.g{background:var(--green-lt);color:#047857;border-color:var(--gate);box-shadow:0 0 0 3px rgba(16,185,129,.12)}
 .sb.v{background:var(--violet-lt);color:#5B21B6;border-color:var(--voyage);box-shadow:0 0 0 3px rgba(139,92,246,.12)}
 .sb.i{background:#FDF1E3;color:#9A5B12;border-color:#E08A3C;box-shadow:0 0 0 3px rgba(224,138,60,.12)}
+.sb.n{background:#E7EEF8;color:#143C6B;border-color:#1A5496;box-shadow:0 0 0 3px rgba(26,84,150,.12)}
 
 /* ── DATE ROW ── */
 .drow{display:flex;align-items:center;gap:8px;margin-bottom:1.25rem;flex-wrap:wrap}
@@ -740,7 +741,7 @@ function makeSvcRow(rowId,tab){
   const row=el(rowId);if(!row)return;
   const cur={dy:'d',mo:'m',it:'i',pt:'p'}[tab]||tab;
   row.innerHTML='';
-  const svcs=(cur==='d'||cur==='p')?['bone']:['bone','gate','voyage','iron'];
+  const svcs=(cur==='d'||cur==='p')?['bone']:['bone','intl','gate','voyage','iron'];
   svcs.forEach(s=>{
     const b=document.createElement('button');
     b.className='sb';
@@ -751,11 +752,12 @@ function makeSvcRow(rowId,tab){
   });
   updateSvcBtn(cur,{d:dSvc,m:mSvc,i:iSvc,p:pSvc}[cur]);
 }
+const SVC_CLS={bone:'b',intl:'n',gate:'g',voyage:'v',iron:'i'};
 function updateSvcBtn(tab,svc){
-  ['bone','gate','voyage','iron'].forEach(s=>{
+  ['bone','intl','gate','voyage','iron'].forEach(s=>{
     const b=el(tab+'sb-'+s);
     if(!b)return;
-    b.className='sb'+(s===svc?' '+s[0]:'');
+    b.className='sb'+(s===svc?' '+SVC_CLS[s]:'');
   });
 }
 function switchSvc(tab,svc){
@@ -1068,6 +1070,7 @@ function getMoData(svc,y,m){
   if(svc==='gate')return gateMonthly[ym]||null;
   if(svc==='voyage')return voyageMonthly[ym]||null;
   if(svc==='iron')return ironMonthly[ym]||null;
+  if(svc==='intl')return intlMonthly[ym]||null;
   return getM(y,m);
 }
 function rdMo(){
@@ -1139,7 +1142,7 @@ function rdMo(){
   } else {tx('mp2','—');for(var i=3;i<=11;i++)tx('mp'+i,'—');}
 
   const ym=`${y}-${String(m+1).padStart(2,'0')}`;
-  const srcIt=svc==='gate'?gateItems:svc==='voyage'?voyageItems:svc==='iron'?ironItems:itemsByMonth;
+  const srcIt=svc==='gate'?gateItems:svc==='voyage'?voyageItems:svc==='iron'?ironItems:svc==='intl'?intlItems:itemsByMonth;
   const items=(srcIt[ym]||[]).slice().sort((a,b)=>b.sales-a.sales);
   const top=items.slice(0,8);
   if(top.length>0){
@@ -1205,7 +1208,7 @@ function rdIT(){
   tx('it-s',iPer==='prev'?`集計月：${fromYM}`:`集計期間：${fromYM} 〜 ${toYM}`);
 
   const map={};
-  const srcItems=iSvc==='gate'?gateItems:iSvc==='voyage'?voyageItems:iSvc==='iron'?ironItems:itemsByMonth;
+  const srcItems=iSvc==='gate'?gateItems:iSvc==='voyage'?voyageItems:iSvc==='iron'?ironItems:iSvc==='intl'?intlItems:itemsByMonth;
   for(const[ym,items]of Object.entries(srcItems)){
     if(ym<fromYM||ym>toYM)continue;
     for(const it of items){
