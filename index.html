@@ -270,8 +270,30 @@ tr:hover td{background:#F8FAFF}
 .oxlab{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:7px;border-top:1px solid var(--border)}
 .oxlab span{text-align:center;font-size:9px;color:var(--text3);font-weight:600;padding-top:5px;letter-spacing:.03em}
 .oxlab span.onow{color:var(--text2);font-weight:800}
+/* bone全体（合算）カード */
+.scard.olead{margin-bottom:14px}
+.olead .sn{justify-content:center;position:relative;font-size:15px}
+.olead .otag{position:absolute;right:0;top:0;font-size:9px;font-weight:800;color:var(--text3);background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:2px 8px;letter-spacing:.03em}
+.oside{display:flex;gap:72px;align-items:center;flex-wrap:wrap;justify-content:center}
+.oside>.orate{flex:0 0 auto;gap:24px}
+.olead .oring{width:176px;height:176px}
+.olead .opct{font-size:39px}
+.olead .ocmp{gap:12px}
+.olead .ocmp .ok{font-size:12px;width:48px}
+.olead .ocmp .ov{font-size:21px}
+.olead .ocmp .orow.onow .ov{font-size:23px}
+.oduo{display:grid;grid-template-columns:1fr;gap:18px;flex:0 1 auto;min-width:0}
+.oduo>div+div{border-top:1px solid var(--border);padding-top:18px}
+.oduo .obhead{margin-bottom:0;align-items:center;justify-content:flex-end;gap:22px}
+.oduo .obhead>div:first-child{flex:0 0 auto;width:170px;text-align:left}
+.oduo .obk{font-size:17px}
+.oduo .obv{font-size:32px;min-width:275px;font-variant-numeric:tabular-nums}
+.oduo .obv .su{font-size:14px}
+.onote{font-size:11px;color:var(--text3);font-weight:600;line-height:1.6;border-top:1px solid var(--border);margin-top:16px;padding-top:14px}
+@media(max-width:620px){.oside{gap:28px}.oduo .obhead{gap:10px;justify-content:space-between}.oduo .obhead>div:first-child{width:auto}.oduo .obv{min-width:0;font-size:24px}.oduo .obk{font-size:14px}}
 #ov-tip{position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;background:#0D1117;color:#fff;font-size:11px;font-weight:600;padding:6px 10px;border-radius:var(--radius-xs);white-space:nowrap;z-index:200;font-variant-numeric:tabular-nums}
-@media(max-width:700px){.svc4{grid-template-columns:1fr}}
+@media(max-width:1000px){.svc3{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.svc4{grid-template-columns:1fr}.svc3{grid-template-columns:1fr}}
 .scard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);transition:box-shadow .2s;position:relative;overflow:hidden}
 .scard:hover{box-shadow:var(--shadow-lg)}
 .sn{font-size:13px;font-weight:700;display:flex;align-items:center;gap:7px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}
@@ -336,7 +358,9 @@ tr:hover td{background:#F8FAFF}
   <div class="dd" id="ov-dd">—</div>
   <button class="dn" onclick="shOv(1)">›</button>
 </div>
+<div id="ov-lead"></div>
 <div class="svc4" id="ov-cards"></div>
+<div class="svc3" id="ov-cards2"></div>
 <div id="ov-tip" role="status"></div>
 </div>
 
@@ -487,8 +511,8 @@ const ADMIN_API = '/api/users';
 const SPREADSHEET_ID = '1qCt6QTT-TZq9nkCSru_1_HPYTtaco1FAmLejl37jm3A';
 
 // ======= STATE =======
-const CLRS={bone:'#378ADD',gate:'#1D9E75',voyage:'#7F77DD',iron:'#E08A3C'};
-const NAMES={bone:'bone（国内）',gate:'Gate',voyage:'Voyage',iron:'Iron'};
+const CLRS={bone:'#378ADD',intl:'#1A5496',gate:'#1D9E75',voyage:'#7F77DD',iron:'#E08A3C',all:'#334155'};
+const NAMES={bone:'bone（国内）',intl:'bone（海外）',gate:'Gate',voyage:'Voyage',iron:'Iron',all:'bone 全体（国内＋海外）'};
 let LAT=new Date();
 let MLAT={y:LAT.getFullYear(),m:LAT.getMonth()};
 let dSvc='bone',mSvc='bone',iSvc='bone',pSvc='bone';
@@ -502,6 +526,7 @@ let iData=[],pData=[];
 let sheetData={},itemsByMonth={},exchangeByMonth={};
 let cwMsgsPromise=null,cwStatus='';
 let gateMonthly={},voyageMonthly={},ironMonthly={},gateItems={},voyageItems={},ironItems={};
+let intlMonthly={},intlItems={};
 const GV_SS_ID='1aMT3kouMohaoOnIb8KcxzJCW-QsjjnuSC2hkc1cwZZc';
 let accessToken=null,tokenClient=null;
 const charts={};
@@ -564,15 +589,21 @@ function mkChart(id,labels,data,col,horiz){
 }
 function ovGet(svc,y,m){
   if(svc==='bone')return getM(y,m);
+  if(svc==='all'){
+    const a=ovGet('bone',y,m),b=ovGet('intl',y,m);
+    if(!a&&!b)return null;
+    return{app:((a&&a.app)||0)+((b&&b.app)||0),sal:((a&&a.sal)||0)+((b&&b.sal)||0),
+           reg:((a&&a.reg)||0)+((b&&b.reg)||0)};
+  }
   const ym=`${y}-${String(m+1).padStart(2,'0')}`;
-  const src=svc==='gate'?gateMonthly:svc==='voyage'?voyageMonthly:ironMonthly;
+  const src=svc==='gate'?gateMonthly:svc==='voyage'?voyageMonthly:svc==='intl'?intlMonthly:ironMonthly;
   return src[ym]||null;
 }
 // 対象月までの累計登録者数
 function ovCum(svc,y,m){
   const lim=`${y}-${String(m+1).padStart(2,'0')}`;
   if(svc==='bone')return Object.entries(sheetData).filter(([k])=>k.slice(0,7)<=lim).reduce((a,[,v])=>a+(v.em||0),0);
-  const src=svc==='gate'?gateMonthly:svc==='voyage'?voyageMonthly:ironMonthly;
+  const src=svc==='gate'?gateMonthly:svc==='voyage'?voyageMonthly:svc==='intl'?intlMonthly:ironMonthly;
   return Object.entries(src).filter(([k])=>k<=lim).reduce((a,[,v])=>a+(v.reg||0),0);
 }
 function ovAdd(y,m,n){m+=n;while(m<0){m+=12;y--;}while(m>11){m-=12;y++;}return{y,m};}
@@ -602,9 +633,39 @@ function rdOv(){
   tx('ov-month-title',(m+1)+'月 サマリーデータ');
   tx('ov-dd',y+'年'+(m+1)+'月');
   const host=el('ov-cards');if(!host)return;
-  const svcs=['bone','gate','voyage','iron'];
   const rates=[];
-  host.innerHTML=svcs.map(k=>{
+  // bone全体（国内＋海外）
+  const lead=el('ov-lead');
+  if(lead){
+    const p1=ovAdd(y,m,-1),p2=ovAdd(y,m,-2);
+    const d=[ovGet('all',p2.y,p2.m),ovGet('all',p1.y,p1.m),ovGet('all',y,m)];
+    const rt=d.map(x=>x&&x.app?x.sal/x.app*100:null);
+    const app=d.map(x=>x?x.app||0:0),sal=d.map(x=>x?x.sal||0:0);
+    const dA=ovDelta(app[2],app[1]),dS=ovDelta(sal[2],sal[1]);
+    const pc=v=>v!=null?v.toFixed(1)+'%':'—';
+    const col=CLRS.all;
+    lead.innerHTML='<div class="scard olead">'
+      +'<div class="sn"><span class="dot" style="background:'+col+'"></span>'+NAMES.all
+      +'<span class="otag">合算</span></div>'
+      +'<div class="oside"><div class="orate"><div class="oring">'
+        +'<canvas id="ov-all-rate-chart" width="176" height="176" role="img" aria-label="bone全体 アプリ外決済利用率 '+pc(rt[2])+'"></canvas>'
+        +'<div class="octr"><span class="opct">'+pc(rt[2])+'</span><span class="ocap">利用率</span></div></div>'
+        +'<div class="ocmp">'
+        +'<div class="orow onow"><span class="ok">当月</span><span class="ov">'+pc(rt[2])+'</span></div>'
+        +'<div class="orow"><span class="ok">前月</span><span class="ov">'+pc(rt[1])+'</span></div>'
+        +'<div class="orow"><span class="ok">前々月</span><span class="ov">'+pc(rt[0])+'</span></div>'
+        +'</div></div>'
+      +'<div class="oduo">'
+        +'<div><div class="obhead"><div><div class="obk">アプリ売上</div>'
+          +'<div class="obsub">当月 <span class="ochip '+dA.c+'">'+dA.t+'</span></div></div>'
+          +'<div class="obv">'+app[2].toLocaleString()+'<span class="su"> 円</span></div></div></div>'
+        +'<div><div class="obhead"><div><div class="obk">アプリ外決済売上</div>'
+          +'<div class="obsub">当月 <span class="ochip '+dS.c+'">'+dS.t+'</span></div></div>'
+          +'<div class="obv">'+sal[2].toLocaleString()+'<span class="su"> 円</span></div></div></div>'
+      +'</div></div></div>';
+    rates.push({k:'all',r:rt[2],col});
+  }
+  const ovCard=k=>{
     const col=CLRS[k];
     const p1=ovAdd(y,m,-1),p2=ovAdd(y,m,-2);
     const d=[ovGet(k,p2.y,p2.m),ovGet(k,p1.y,p1.m),ovGet(k,y,m)];
@@ -631,12 +692,17 @@ function rdOv(){
         +'<div class="obsub">当月 <span class="ochip '+dS.c+'">'+dS.t+'</span></div></div>'
         +'<div class="obv">'+sal[2].toLocaleString()+'<span class="su"> 円</span></div></div>'
         +ovCols(sal,col,ovMan,'円')+'</div>'
-      +'<div class="oblk"><div class="obhead"><div><div class="obk">アプリ外決済登録者数（累計）</div>'
-        +'<div class="obsub">新規 '+reg[2].toLocaleString()+'人 <span class="ochip '+dG.c+'">'+dG.t+'</span></div></div>'
-        +'<div class="obv">'+cum.toLocaleString()+'<span class="su"> 人</span></div></div>'
-        +ovCols(reg,col,n=>n.toLocaleString(),'人')+'</div>'
+      +(k==='intl'
+        ?'<div class="onote">海外の日次レポートに登録ユーザー数の項目がないため、登録者数は表示していません。</div>'
+        :'<div class="oblk"><div class="obhead"><div><div class="obk">アプリ外決済登録者数（累計）</div>'
+          +'<div class="obsub">新規 '+reg[2].toLocaleString()+'人 <span class="ochip '+dG.c+'">'+dG.t+'</span></div></div>'
+          +'<div class="obv">'+cum.toLocaleString()+'<span class="su"> 人</span></div></div>'
+          +ovCols(reg,col,n=>n.toLocaleString(),'人')+'</div>')
       +'</div>';
-  }).join('');
+  };
+  host.innerHTML=['bone','intl'].map(ovCard).join('');
+  const host2=el('ov-cards2');
+  if(host2)host2.innerHTML=['gate','iron','voyage'].map(ovCard).join('');
   rates.forEach(r=>mkRateChart('ov-'+r.k+'-rate-chart',r.r,r.col));
   ovBindTips();
 }
@@ -649,7 +715,7 @@ function ovBindTips(){
     tip.style.top=Math.max(10,r.top-tip.offsetHeight-8)+'px';
   };
   const hide=()=>{tip.style.opacity='0';};
-  document.querySelectorAll('#ov-cards .ocol').forEach(c=>{
+  document.querySelectorAll('#ov-cards .ocol,#ov-cards2 .ocol').forEach(c=>{
     c.addEventListener('mouseenter',show);c.addEventListener('focus',show);
     c.addEventListener('mouseleave',hide);c.addEventListener('blur',hide);
   });
@@ -1453,8 +1519,8 @@ async function loadData(silent){
 
 async function fetchGateVoyageData(){
   // 再取得時に商品データが重複しないよう毎回リセットする
-  gateMonthly={};voyageMonthly={};ironMonthly={};
-  gateItems={};voyageItems={};ironItems={};
+  gateMonthly={};voyageMonthly={};ironMonthly={};intlMonthly={};
+  gateItems={};voyageItems={};ironItems={};intlItems={};
   try{
     const metaRes=await fetch(
       `https://sheets.googleapis.com/v4/spreadsheets/${GV_SS_ID}?fields=sheets.properties`,
@@ -1462,9 +1528,11 @@ async function fetchGateVoyageData(){
     );
     const meta=await metaRes.json();
     if(meta.error)throw new Error(meta.error.message);
-    const tgSheets=meta.sheets.filter(s=>/^(Gate|Voyage|Iron)月次データ$/.test(s.properties.title));
+    // シート名の前後に空白が入っている場合があるので許容する
+    const tgSheets=meta.sheets.filter(s=>/^\s*(Gate|Voyage|Iron|bone海外)月次データ\s*$/.test(s.properties.title));
     if(tgSheets.length===0)return;
-    const ranges=tgSheets.map(s=>encodeURIComponent(s.properties.title));
+    // シート名に空白が含まれても壊れないようシングルクォートで囲む
+    const ranges=tgSheets.map(s=>encodeURIComponent("'"+s.properties.title.replace(/'/g,"''")+"'"));
     const bRes=await fetch(
       `https://sheets.googleapis.com/v4/spreadsheets/${GV_SS_ID}/values:batchGet?ranges=${ranges.join('&ranges=')}`,
       {headers:{Authorization:'Bearer '+accessToken}}
@@ -1472,10 +1540,10 @@ async function fetchGateVoyageData(){
     const batch=await bRes.json();
     if(batch.error)throw new Error(batch.error.message);
     for(let i=0;i<tgSheets.length;i++){
-      const title=tgSheets[i].properties.title;
-      const svcKey=title.indexOf('Gate')===0?'gate':title.indexOf('Voyage')===0?'voyage':'iron';
-      const mMap=svcKey==='gate'?gateMonthly:svcKey==='voyage'?voyageMonthly:ironMonthly;
-      const itMap=svcKey==='gate'?gateItems:svcKey==='voyage'?voyageItems:ironItems;
+      const title=tgSheets[i].properties.title.trim();
+      const svcKey=title.indexOf('Gate')===0?'gate':title.indexOf('Voyage')===0?'voyage':title.indexOf('bone海外')===0?'intl':'iron';
+      const mMap=svcKey==='gate'?gateMonthly:svcKey==='voyage'?voyageMonthly:svcKey==='intl'?intlMonthly:ironMonthly;
+      const itMap=svcKey==='gate'?gateItems:svcKey==='voyage'?voyageItems:svcKey==='intl'?intlItems:ironItems;
       const rows=(batch.valueRanges[i].values||[]).slice(1);
       const yrMap={};
       for(const row of rows){
